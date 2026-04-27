@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wealth Ledger — Financial Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0e0f0d;
+    --bg2: #161714;
+    --bg3: #1e1f1c;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0ede6;
+    --text2: #9a9890;
+    --text3: #5a5956;
+    --accent: #c8f060;
+    --accent2: #a8d040;
+    --red: #e85a4f;
+    --amber: #f0a830;
+    --blue: #5ab4f0;
+    --purple: #a08cf0;
+    --teal: #40c8a8;
+    --serif: 'DM Serif Display', Georgia, serif;
+    --sans: 'Instrument Sans', sans-serif;
+    --mono: 'DM Mono', monospace;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ─── LAYOUT ─── */
+  .app { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 0;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    padding: 0 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+  .logo-title {
+    font-family: var(--serif);
+    font-size: 20px;
+    color: var(--text);
+    line-height: 1;
+  }
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0.6rem 1.25rem;
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+    border-radius: 0;
+    text-decoration: none;
+    user-select: none;
+  }
+  .nav-item:hover { color: var(--text); background: var(--bg3); }
+  .nav-item.active { color: var(--accent); background: rgba(200,240,96,0.06); border-right: 2px solid var(--accent); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .nav-section {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    padding: 1rem 1.25rem 0.4rem;
+    text-transform: uppercase;
+  }
+
+  .main { margin-left: 220px; flex: 1; padding: 2rem; max-width: 1200px; }
+
+  /* ─── PAGES ─── */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ─── PAGE HEADER ─── */
+  .page-header { margin-bottom: 2rem; }
+  .page-title { font-family: var(--serif); font-size: 32px; color: var(--text); font-weight: 400; }
+  .page-sub { color: var(--text2); font-size: 13px; margin-top: 4px; font-family: var(--mono); }
+
+  /* ─── METRIC CARDS ─── */
+  .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .metric {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-color, var(--accent));
+    opacity: 0.6;
+  }
+  .metric-label { font-size: 11px; color: var(--text3); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 8px; }
+  .metric-value { font-family: var(--mono); font-size: 22px; font-weight: 400; color: var(--text); }
+  .metric-change { font-family: var(--mono); font-size: 11px; margin-top: 4px; }
+  .pos { color: var(--teal); } .neg { color: var(--red); } .neu { color: var(--text3); }
+
+  /* ─── CHART CARDS ─── */
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .chart-title { font-family: var(--serif); font-size: 16px; color: var(--text); margin-bottom: 4px; font-weight: 400; }
+  .chart-sub { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-bottom: 1rem; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  .charts-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem; }
+
+  /* ─── LEGEND ─── */
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); font-family: var(--mono); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ─── INSIGHTS ─── */
+  .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .insight {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+    border-left: 3px solid var(--insight-color, var(--accent));
+  }
+  .insight-head { font-size: 13px; font-weight: 600; margin-bottom: 5px; color: var(--text); }
+  .insight-body { font-size: 12px; color: var(--text2); line-height: 1.5; }
+
+  /* ─── TABLE ─── */
+  .table-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+  }
+  .table-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.6rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  td {
+    padding: 0.65rem 1.25rem;
+    font-size: 13px;
+    color: var(--text2);
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    font-family: var(--mono);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg3); color: var(--text); }
+  td.td-name { color: var(--text); font-family: var(--sans); font-weight: 500; }
+  td.td-pos { color: var(--teal); }
+  td.td-neg { color: var(--red); }
+
+  /* ─── ENTRY FORM ─── */
+  .form-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .form-title { font-family: var(--serif); font-size: 20px; margin-bottom: 4px; font-weight: 400; }
+  .form-sub { font-size: 12px; color: var(--text3); font-family: var(--mono); margin-bottom: 1.5rem; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 1.25rem; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  label { font-size: 11px; color: var(--text3); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+  input, select {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 0.55rem 0.75rem;
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--bg3); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.6rem 1.25rem;
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+  }
+  .btn:hover { color: var(--text); background: var(--bg3); border-color: var(--border2); }
+  .btn-primary { background: var(--accent); color: #0e0f0d; border-color: var(--accent); font-weight: 600; }
+  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #0e0f0d; }
+  .btn-danger { border-color: rgba(232,90,79,0.3); color: var(--red); }
+  .btn-danger:hover { background: rgba(232,90,79,0.1); }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  /* ─── SNAPSHOT LIST ─── */
+  .snapshot-list { display: flex; flex-direction: column; gap: 8px; }
+  .snapshot-item {
+    display: grid;
+    grid-template-columns: 130px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.7rem 1rem;
+    transition: border-color 0.15s;
+  }
+  .snapshot-item:hover { border-color: var(--border2); }
+  .snap-date { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .snap-values { display: flex; gap: 16px; flex-wrap: wrap; }
+  .snap-val { font-size: 12px; color: var(--text2); font-family: var(--mono); }
+  .snap-val span { color: var(--text); }
+  .snap-actions { display: flex; gap: 6px; }
+
+  /* ─── TOAST ─── */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--accent);
+    color: #0e0f0d;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 0.75rem 1.25rem;
+    border-radius: var(--radius-sm);
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 999;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ─── ALLOCATION BAR ─── */
+  .alloc-bars { display: flex; flex-direction: column; gap: 10px; }
+  .alloc-row { display: grid; grid-template-columns: 130px 1fr 90px; gap: 10px; align-items: center; }
+  .alloc-label { font-size: 12px; color: var(--text2); font-family: var(--mono); text-align: right; }
+  .alloc-track { background: var(--bg3); border-radius: 3px; height: 8px; overflow: hidden; }
+  .alloc-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .alloc-pct { font-size: 12px; color: var(--text); font-family: var(--mono); font-weight: 500; }
+
+  /* ─── EMPTY STATE ─── */
+  .empty {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 1rem; opacity: 0.4; }
+
+  /* ─── TABLE INPUT ─── */
+  .table-input {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    width: 100%;
+    padding: 0;
+  }
+  .table-input::placeholder { color: var(--text3); }
+  .table-input:focus { color: var(--accent); }
+  tr:has(.table-input:focus) td { background: rgba(200,240,96,0.03); }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-220px); }
+    .main { margin-left: 0; padding: 1rem; }
+    .charts-2col { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="logo">
+      <div class="logo-title">Wealth Ledger</div>
+      <div class="logo-sub">PERSONAL FINANCE</div>
+    </div>
+    <div class="nav-section">Overview</div>
+    <div class="nav-item active" onclick="navigate('dashboard')"><span class="nav-icon">◈</span> Dashboard</div>
+    <div class="nav-item" onclick="navigate('insights')"><span class="nav-icon">◉</span> Insights</div>
+    <div class="nav-section">Data</div>
+    <div class="nav-item" onclick="navigate('snapshots')"><span class="nav-icon">◷</span> Snapshots</div>
+    <div class="nav-item" onclick="navigate('add')"><span class="nav-icon">⊕</span> Add Entry</div>
+    <div class="nav-section">Manage</div>
+    <div class="nav-item" onclick="exportData()"><span class="nav-icon">↓</span> Export JSON</div>
+    <div class="nav-item" onclick="document.getElementById('importFile').click()"><span class="nav-icon">↑</span> Import JSON</div>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub" id="dash-date-range">No data yet — add a snapshot to get started</div>
+      </div>
+
+      <div class="metrics-row" id="metrics-row">
+        <div class="metric" style="--accent-color: var(--accent)">
+          <div class="metric-label">Total net worth</div>
+          <div class="metric-value" id="m-total">—</div>
+          <div class="metric-change neu" id="m-total-chg">—</div>
+        </div>
+        <div class="metric" style="--accent-color: var(--teal)">
+          <div class="metric-label">Cash & savings</div>
+          <div class="metric-value" id="m-cash">—</div>
+          <div class="metric-change neu" id="m-cash-chg">—</div>
+        </div>
+        <div class="metric" style="--accent-color: var(--blue)">
+          <div class="metric-label">Investments</div>
+          <div class="metric-value" id="m-inv">—</div>
+          <div class="metric-change neu" id="m-inv-chg">—</div>
+        </div>
+        <div class="metric" style="--accent-color: var(--amber)">
+          <div class="metric-label">eSaving account</div>
+          <div class="metric-value" id="m-esav">—</div>
+          <div class="metric-change neu" id="m-esav-chg">—</div>
+        </div>
+        <div class="metric" style="--accent-color: var(--red)">
+          <div class="metric-label">Credit card debt</div>
+          <div class="metric-value" id="m-cc">—</div>
+          <div class="metric-change neu" id="m-cc-chg">—</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">Net worth over time</div>
+        <div class="chart-sub">Total balance · cash accounts · investment portfolio</div>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#c8f060"></span>Total net worth</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#40c8a8"></span>Cash accounts</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#5ab4f0"></span>Investments</div>
+        </div>
+        <div class="chart-wrap" style="height:260px"><canvas id="netChart" role="img" aria-label="Net worth over time">Net worth trend</canvas></div>
+      </div>
+
+      <div class="charts-2col">
+        <div class="chart-card">
+          <div class="chart-title">Monthly expenses</div>
+          <div class="chart-sub">Recorded expense entries per snapshot</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="expChart" role="img" aria-label="Monthly expenses">Expenses trend</canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Cash composition</div>
+          <div class="chart-sub">Latest snapshot breakdown</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="cashDonut" role="img" aria-label="Cash composition">Cash breakdown</canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">Investment portfolio</div>
+        <div class="chart-sub">Sarwa · DFM · Binance · other</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="invChart" role="img" aria-label="Investment portfolio trend">Investments</canvas></div>
+      </div>
+    </div>
+
+    <!-- INSIGHTS PAGE -->
+    <div class="page" id="page-insights">
+      <div class="page-header">
+        <div class="page-title">Insights</div>
+        <div class="page-sub">Automated analysis of your financial data</div>
+      </div>
+      <div class="insights-grid" id="insights-grid">
+        <div class="empty"><div class="empty-icon">◎</div>Add at least two snapshots to generate insights</div>
+      </div>
+
+      <div class="chart-card" style="margin-top:0">
+        <div class="chart-title">Portfolio allocation</div>
+        <div class="chart-sub">Latest snapshot — percentage of total net worth</div>
+        <div class="alloc-bars" id="alloc-bars" style="padding:0.5rem 0"></div>
+      </div>
+
+      <div class="charts-2col" style="margin-top:1.25rem">
+        <div class="chart-card">
+          <div class="chart-title">Savings rate</div>
+          <div class="chart-sub">eSaving growth vs expenses</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="savingsChart" role="img" aria-label="Savings rate">Savings</canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Credit card trend</div>
+          <div class="chart-sub">Flex card balance over time</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="ccChart" role="img" aria-label="Credit card balance">Credit card</canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SNAPSHOTS PAGE -->
+    <div class="page" id="page-snapshots">
+      <div class="page-header">
+        <div class="page-title">Snapshots</div>
+        <div class="page-sub">All recorded financial entries, newest first</div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-head">
+          <div style="font-family:var(--serif);font-size:16px;font-weight:400">All entries</div>
+          <button class="btn" onclick="navigate('add')">⊕ Add new</button>
+        </div>
+        <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Total net worth</th>
+              <th>Cash total</th>
+              <th>Investments</th>
+              <th>eSaving</th>
+              <th>Expenses</th>
+              <th>Credit card</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="snap-table-body">
+            <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text3)">No data yet</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADD ENTRY PAGE -->
+    <div class="page" id="page-add">
+      <div class="page-header">
+        <div class="page-title">Add snapshot</div>
+        <div class="page-sub">Fill in your account balances row by row — leave blank if not applicable</div>
+      </div>
+
+      <!-- Date & note row -->
+      <div class="table-card" style="margin-bottom:1.25rem">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;border-bottom:1px solid var(--border)">
+          <div style="padding:0.75rem 1.25rem;border-right:1px solid var(--border)">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px">Date</div>
+            <input type="date" id="f-date" style="background:transparent;border:none;color:var(--text);font-family:var(--mono);font-size:14px;outline:none;width:100%;padding:0">
+          </div>
+          <div style="padding:0.75rem 1.25rem">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px">Note (optional)</div>
+            <input type="text" id="f-note" placeholder="e.g. End of month review" style="background:transparent;border:none;color:var(--text);font-family:var(--mono);font-size:14px;outline:none;width:100%;padding:0">
+          </div>
+        </div>
+        <div style="padding:0.75rem 1.25rem">
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px">USD → AED Rate</div>
+          <input type="number" id="f-fxrate" value="3.67" step="0.01" oninput="updateSubtotals()" style="background:transparent;border:none;color:var(--text);font-family:var(--mono);font-size:14px;outline:none;width:100%;padding:0">
+        </div>
+      </div>
+
+      <!-- Cash accounts table -->
+      <div class="table-card" style="margin-bottom:1.25rem">
+        <div class="table-head">
+          <div>
+            <div style="font-family:var(--serif);font-size:18px;font-weight:400">Cash accounts</div>
+            <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px">All values in AED</div>
+          </div>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--text3)">SUBTOTAL: <span id="cash-subtotal" style="color:var(--accent)">AED 0</span></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:40%">Account</th>
+              <th style="width:30%">Category</th>
+              <th style="width:30%">Balance (AED)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-name">Monthly Expenses</td>
+              <td><span style="background:rgba(240,168,48,0.12);color:var(--amber);font-size:11px;padding:2px 8px;border-radius:4px;font-family:var(--mono)">Spending</span></td>
+              <td><input type="number" id="f-expenses" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+            </tr>
+            <tr>
+              <td class="td-name">Saving Account</td>
+              <td><span style="background:rgba(200,240,96,0.10);color:var(--accent);font-size:11px;padding:2px 8px;border-radius:4px;font-family:var(--mono)">Savings</span></td>
+              <td><input type="number" id="f-saving" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+            </tr>
+            <tr>
+              <td class="td-name">Rent Reserve</td>
+              <td><span style="background:rgba(90,180,240,0.10);color:var(--blue);font-size:11px;padding:2px 8px;border-radius:4px;font-family:var(--mono)">Fixed cost</span></td>
+              <td><input type="number" id="f-rent" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+            </tr>
+            <tr>
+              <td class="td-name">eSaving Account</td>
+              <td><span style="background:rgba(160,140,240,0.12);color:var(--purple);font-size:11px;padding:2px 8px;border-radius:4px;font-family:var(--mono)">Savings</span></td>
+              <td><input type="number" id="f-esaving" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+            </tr>
+            <tr>
+              <td class="td-name">ADIB Balance</td>
+              <td><span style="background:rgba(200,240,96,0.10);color:var(--accent);font-size:11px;padding:2px 8px;border-radius:4px;font-family:var(--mono)">Savings</span></td>
+              <td><input type="number" id="f-adib" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+            </tr>
+            <tr>
+              <td class="td-name">Cash (AED)</td>
+              <td><span style="background:rgba(64,200,168,0.10);color:var(--teal);font-size:11px;padding:2px 8px;border-radius:4px;font-family:var(--mono)">Liquid</span></td>
+              <td><input type="number" id="f-cash" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+            </tr>
+            <tr>
+              <td class="td-name">Flex Credit Card</td>
+              <td><span style="background:rgba(232,90,79,0.12);color:var(--red);font-size:11px;padding:2px 8px;border-radius:4px;font-family:var(--mono)">Debt</span></td>
+              <td><input type="number" id="f-credit" placeholder="-0.00" class="table-input" oninput="updateSubtotals()"></td>
+            </tr>
+            <tr style="border-top:1px solid var(--border2)">
+              <td class="td-name" style="color:var(--text2)">Cash Total</td>
+              <td></td>
+              <td style="color:var(--accent);font-family:var(--mono);font-weight:500" id="cash-total-cell">AED 0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Investment accounts table -->
+      <div class="table-card" style="margin-bottom:1.5rem">
+        <div class="table-head">
+          <div>
+            <div style="font-family:var(--serif);font-size:18px;font-weight:400">Investment accounts</div>
+            <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px">USD values converted at the rate above</div>
+          </div>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--text3)">SUBTOTAL: <span id="inv-subtotal" style="color:var(--blue)">AED 0</span></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:40%">Account</th>
+              <th style="width:15%">Currency</th>
+              <th style="width:25%">Balance</th>
+              <th style="width:20%">≈ AED</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-name">Sarwa Trade</td>
+              <td style="color:var(--text3);font-family:var(--mono);font-size:12px">USD</td>
+              <td><input type="number" id="f-sarwa-trade" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+              <td style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="conv-sarwa-trade">—</td>
+            </tr>
+            <tr>
+              <td class="td-name">SI — Medium Risk</td>
+              <td style="color:var(--text3);font-family:var(--mono);font-size:12px">USD</td>
+              <td><input type="number" id="f-sarwa-med" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+              <td style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="conv-sarwa-med">—</td>
+            </tr>
+            <tr>
+              <td class="td-name">Sarwa Invest</td>
+              <td style="color:var(--text3);font-family:var(--mono);font-size:12px">USD</td>
+              <td><input type="number" id="f-sarwa-invest" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+              <td style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="conv-sarwa-invest">—</td>
+            </tr>
+            <tr>
+              <td class="td-name">SI — High Risk</td>
+              <td style="color:var(--text3);font-family:var(--mono);font-size:12px">USD</td>
+              <td><input type="number" id="f-sarwa-high" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+              <td style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="conv-sarwa-high">—</td>
+            </tr>
+            <tr>
+              <td class="td-name">Binance</td>
+              <td style="color:var(--text3);font-family:var(--mono);font-size:12px">USD</td>
+              <td><input type="number" id="f-binance" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+              <td style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="conv-binance">—</td>
+            </tr>
+            <tr>
+              <td class="td-name">DFM</td>
+              <td style="color:var(--text3);font-family:var(--mono);font-size:12px">AED</td>
+              <td><input type="number" id="f-dfm" placeholder="0.00" class="table-input" oninput="updateSubtotals()"></td>
+              <td style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="conv-dfm">—</td>
+            </tr>
+            <tr style="border-top:1px solid var(--border2)">
+              <td class="td-name" style="color:var(--text2)">Investment Total</td>
+              <td></td>
+              <td></td>
+              <td style="color:var(--blue);font-family:var(--mono);font-weight:500" id="inv-total-cell">AED 0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Grand total + save -->
+      <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:1rem 1.5rem;margin-bottom:1.5rem">
+        <div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.07em;text-transform:uppercase;margin-bottom:4px">Projected Net Worth</div>
+          <div style="font-family:var(--mono);font-size:26px;color:var(--accent)" id="grand-total">AED 0</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="clearForm()">Clear</button>
+          <button class="btn btn-primary" onclick="saveEntry()">⊕ Save snapshot</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────
+const STORAGE_KEY = 'wealthledger_v1';
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// Pre-load your historical data
+function seedData() {
+  const existing = loadData();
+  if (existing.length > 0) return;
+
+  const fx = 3.67;
+  const snapshots = [
+    { date: '2026-02-19', note: 'Feb 19 snapshot',
+      expenses: 5756.52, saving: 702, rent: 6100, esaving: 129000, adib: 16691, cash: 500, credit: -15838.97,
+      sarwaTrade: 15529.67, sarwaMed: 6131, sarwaInvest: 4991, sarwaHigh: 1688.93, binance: 1971, dfm: 5948, fx },
+    { date: '2026-02-25', note: 'Feb 25 snapshot',
+      expenses: 20677.33, saving: 702, rent: 12200, esaving: 134000, adib: 3691.16, cash: 500, credit: -18743.44,
+      sarwaTrade: 15660.73, sarwaMed: 6148.99, sarwaInvest: 5006.45, sarwaHigh: 1694.72, binance: 1919.62, dfm: 19078.14, fx },
+    { date: '2026-03-05', note: 'Mar 5 snapshot',
+      expenses: 966.91, saving: 702.43, rent: 12200, esaving: 129000, adib: 3691.16, cash: 500, credit: -2010.96,
+      sarwaTrade: 15954.46, sarwaMed: 6099.27, sarwaInvest: 4960.14, sarwaHigh: 1678.26, binance: 2173.71, dfm: 17494.45, fx },
+    { date: '2026-03-12', note: 'Mar 12 snapshot',
+      expenses: 866.91, saving: 702.43, rent: 12200, esaving: 129000, adib: 3691.16, cash: 1000, credit: -5387.43,
+      sarwaTrade: 14268.98, sarwaMed: 7049.15, sarwaInvest: 4890.18, sarwaHigh: 1658.57, binance: 2066.75, dfm: 16127.44, fx },
+    { date: '2026-03-21', note: 'Mar 21 snapshot',
+      expenses: 1478.29, saving: 702.43, rent: 10200, esaving: 129000, adib: 3691.16, cash: 1300, credit: -8357.78,
+      sarwaTrade: 14004.19, sarwaMed: 6871.90, sarwaInvest: 5759.22, sarwaHigh: 1605.42, binance: 2114, dfm: 15961.78, fx },
+    { date: '2026-03-27', note: 'Mar 27 snapshot',
+      expenses: 33851, saving: 702.43, rent: 18300, esaving: 154000, adib: 3691.16, cash: 0, credit: -10298,
+      sarwaTrade: 12524.29, sarwaMed: 6852.97, sarwaInvest: 5249.50, sarwaHigh: 2097.22, binance: 1976.77, dfm: 15538.71, fx },
+    { date: '2026-04-01', note: 'Apr 1 snapshot',
+      expenses: 8173.78, saving: 702.43, rent: 18323.74, esaving: 154233.92, adib: 3689.64, cash: 0, credit: 138.74,
+      sarwaTrade: 12787.88, sarwaMed: 6814, sarwaInvest: 5296.22, sarwaHigh: 2079, binance: 2066.29, dfm: 15907.03, fx },
+    { date: '2026-04-17', note: 'Apr 17 snapshot',
+      expenses: 10991.20, saving: 702.43, rent: 18323.74, esaving: 157000, adib: 4809.64, cash: 0, credit: -6615,
+      sarwaTrade: 0, sarwaMed: 20066.79, sarwaInvest: 5510.93, sarwaHigh: 2249.89, binance: 2296.34, dfm: 17629.03, fx },
+    { date: '2026-04-26', note: 'Apr 26 snapshot',
+      expenses: 22026.01, saving: 702.43, rent: 24423.74, esaving: 165000, adib: 4909, cash: 0, credit: -10330.75,
+      sarwaTrade: 0, sarwaMed: 20262.16, sarwaInvest: 5541.48, sarwaHigh: 2248.64, binance: 2311.03, dfm: 17157.62, fx }
+  ];
+
+  snapshots.forEach(s => {
+    s.id = Date.now() + Math.random();
+    s.cashTotal = calcCashTotal(s);
+    s.invTotal = calcInvTotal(s);
+    s.netTotal = s.cashTotal + s.invTotal;
+  });
+
+  saveData(snapshots);
+}
+
+// ─── CALCULATIONS ─────────────────────────────────────────
+function calcCashTotal(s) {
+  return (s.expenses||0) + (s.saving||0) + (s.rent||0) + (s.esaving||0) + (s.adib||0) + (s.cash||0) + (s.credit||0);
+}
+function calcInvTotal(s) {
+  const fx = s.fx || 3.67;
+  return ((s.sarwaTrade||0) + (s.sarwaMed||0) + (s.sarwaInvest||0) + (s.sarwaHigh||0) + (s.binance||0)) * fx + (s.dfm||0);
+}
+
+function fmtAED(v) {
+  if (v === undefined || v === null || isNaN(v)) return '—';
+  const abs = Math.abs(v);
+  const str = abs >= 1000 ? (abs/1000).toFixed(1) + 'K' : abs.toFixed(0);
+  return (v < 0 ? '-' : '') + 'AED ' + str;
+}
+function fmtAEDFull(v) {
+  if (v === undefined || v === null || isNaN(v)) return '—';
+  return (v < 0 ? '-AED ' : 'AED ') + Math.abs(v).toLocaleString(undefined, {maximumFractionDigits:0});
+}
+function pct(a, b) {
+  if (!b || b === 0) return '';
+  const p = ((a - b) / Math.abs(b)) * 100;
+  return (p >= 0 ? '+' : '') + p.toFixed(1) + '%';
+}
+
+// ─── NAVIGATION ───────────────────────────────────────────
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  const items = document.querySelectorAll('.nav-item');
+  items.forEach(item => {
+    if (item.getAttribute('onclick') && item.getAttribute('onclick').includes("'" + page + "'")) {
+      item.classList.add('active');
+    }
+  });
+
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'insights') renderInsights();
+  if (page === 'snapshots') renderSnapshots();
+  if (page === 'add') setTodayDate();
+}
+
+// ─── CHARTS ───────────────────────────────────────────────
+let charts = {};
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+const gridColor = 'rgba(255,255,255,0.05)';
+const tickColor = '#5a5956';
+const baseOpts = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { ticks: { color: tickColor, font: { size: 10, family: "'DM Mono'" }, maxRotation: 45 }, grid: { color: gridColor } },
+    y: { ticks: { color: tickColor, font: { size: 10, family: "'DM Mono'" }, callback: v => fmtAED(v) }, grid: { color: gridColor } }
+  }
+};
+
+function renderDashboard() {
+  const data = loadData().sort((a,b) => a.date.localeCompare(b.date));
+  if (data.length === 0) return;
+
+  const first = data[0], last = data[data.length - 1];
+  const prev = data.length > 1 ? data[data.length - 2] : null;
+
+  document.getElementById('dash-date-range').textContent =
+    `${data.length} snapshots · ${first.date} → ${last.date}`;
+
+  document.getElementById('m-total').textContent = fmtAED(last.netTotal);
+  document.getElementById('m-total-chg').textContent = prev ? pct(last.netTotal, first.netTotal) + ' since first snapshot' : 'First snapshot';
+  document.getElementById('m-total-chg').className = 'metric-change ' + (last.netTotal >= first.netTotal ? 'pos' : 'neg');
+
+  document.getElementById('m-cash').textContent = fmtAED(last.cashTotal);
+  document.getElementById('m-cash-chg').textContent = prev ? pct(last.cashTotal, first.cashTotal) + ' since first' : '';
+  document.getElementById('m-cash-chg').className = 'metric-change ' + (last.cashTotal >= first.cashTotal ? 'pos' : 'neg');
+
+  document.getElementById('m-inv').textContent = fmtAED(last.invTotal);
+  document.getElementById('m-inv-chg').textContent = prev ? pct(last.invTotal, first.invTotal) + ' since first' : '';
+  document.getElementById('m-inv-chg').className = 'metric-change ' + (last.invTotal >= first.invTotal ? 'pos' : 'neg');
+
+  document.getElementById('m-esav').textContent = fmtAED(last.esaving);
+  document.getElementById('m-esav-chg').textContent = prev ? pct(last.esaving, first.esaving) + ' since first' : '';
+  document.getElementById('m-esav-chg').className = 'metric-change ' + ((last.esaving||0) >= (first.esaving||0) ? 'pos' : 'neg');
+
+  document.getElementById('m-cc').textContent = fmtAED(last.credit);
+  document.getElementById('m-cc-chg').textContent = (last.credit||0) < 0 ? 'Outstanding balance' : 'No debt ✓';
+  document.getElementById('m-cc-chg').className = 'metric-change ' + ((last.credit||0) < 0 ? 'neg' : 'pos');
+
+  const labels = data.map(d => d.date.slice(5));
+
+  // Net worth chart
+  destroyChart('net');
+  charts['net'] = new Chart(document.getElementById('netChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Total', data: data.map(d => d.netTotal), borderColor: '#c8f060', backgroundColor: 'rgba(200,240,96,0.07)', tension: 0.4, fill: true, pointRadius: 4, pointBackgroundColor: '#c8f060' },
+        { label: 'Cash', data: data.map(d => d.cashTotal), borderColor: '#40c8a8', backgroundColor: 'transparent', tension: 0.4, fill: false, pointRadius: 3, borderDash: [4,3] },
+        { label: 'Invest', data: data.map(d => d.invTotal), borderColor: '#5ab4f0', backgroundColor: 'transparent', tension: 0.4, fill: false, pointRadius: 3, borderDash: [2,2] }
+      ]
+    },
+    options: { ...baseOpts }
+  });
+
+  // Expenses chart
+  destroyChart('exp');
+  charts['exp'] = new Chart(document.getElementById('expChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: 'Expenses', data: data.map(d => d.expenses||0), backgroundColor: data.map(d => (d.expenses||0) > 15000 ? '#e85a4f' : '#f0a83066'), borderRadius: 4, borderSkipped: false }]
+    },
+    options: {
+      ...baseOpts,
+      scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { ...baseOpts.scales.y.ticks, callback: v => 'AED ' + (v/1000).toFixed(0) + 'K' } } }
+    }
+  });
+
+  // Cash donut
+  destroyChart('cashDonut');
+  const ld = last;
+  charts['cashDonut'] = new Chart(document.getElementById('cashDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['eSaving', 'Rent', 'ADIB', 'Saving', 'Cash', 'Expenses', 'Credit (debt)'],
+      datasets: [{
+        data: [ld.esaving||0, ld.rent||0, ld.adib||0, ld.saving||0, ld.cash||0, ld.expenses||0, Math.abs(ld.credit||0)],
+        backgroundColor: ['#a08cf0','#40c8a8','#5ab4f0','#c8f060','#f0a830','#e8a050','#e85a4f'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ctx.label + ': ' + fmtAEDFull(ctx.parsed) } }
+      }
+    }
+  });
+
+  // Investment chart
+  destroyChart('inv');
+  const fx = data[0].fx || 3.67;
+  charts['inv'] = new Chart(document.getElementById('invChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Sarwa (all)', data: data.map(d => ((d.sarwaTrade||0)+(d.sarwaMed||0)+(d.sarwaInvest||0)+(d.sarwaHigh||0))*(d.fx||3.67)), borderColor: '#a08cf0', tension: 0.4, fill: false, pointRadius: 3 },
+        { label: 'DFM', data: data.map(d => d.dfm||0), borderColor: '#40c8a8', tension: 0.4, fill: false, pointRadius: 3, borderDash: [4,3] },
+        { label: 'Binance', data: data.map(d => (d.binance||0)*(d.fx||3.67)), borderColor: '#f0a830', tension: 0.4, fill: false, pointRadius: 3, borderDash: [2,2] }
+      ]
+    },
+    options: { ...baseOpts }
+  });
+}
+
+function renderInsights() {
+  const data = loadData().sort((a,b) => a.date.localeCompare(b.date));
+  const container = document.getElementById('insights-grid');
+
+  if (data.length < 2) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">◎</div>Add at least two snapshots to generate insights</div>';
+    return;
+  }
+
+  const first = data[0], last = data[data.length - 1];
+  const insights = [];
+
+  // Net worth growth
+  const nwGrowth = ((last.netTotal - first.netTotal) / Math.abs(first.netTotal) * 100).toFixed(1);
+  insights.push({ color: '#c8f060', head: `Net worth ${nwGrowth >= 0 ? 'grew' : 'fell'} ${Math.abs(nwGrowth)}%`, body: `From ${fmtAEDFull(first.netTotal)} to ${fmtAEDFull(last.netTotal)} over ${data.length} snapshots.` });
+
+  // eSaving
+  if (last.esaving && first.esaving) {
+    const esavG = ((last.esaving - first.esaving) / first.esaving * 100).toFixed(1);
+    insights.push({ color: '#a08cf0', head: `eSaving ${esavG >= 0 ? '+' : ''}${esavG}%`, body: `Grew from ${fmtAEDFull(first.esaving)} to ${fmtAEDFull(last.esaving)}. Your primary wealth builder.` });
+  }
+
+  // Rent
+  if (last.rent && first.rent && last.rent !== first.rent) {
+    const rentG = ((last.rent - first.rent) / first.rent * 100).toFixed(0);
+    insights.push({ color: '#f0a830', head: `Rent up ${rentG}%`, body: `From ${fmtAEDFull(first.rent)} to ${fmtAEDFull(last.rent)} — your largest fixed cost. Ensure 2–3 months reserved.` });
+  }
+
+  // Credit card
+  const maxCC = Math.min(...data.map(d => d.credit||0));
+  insights.push({ color: '#e85a4f', head: `Credit card peak: ${fmtAED(maxCC)}`, body: `Currently at ${fmtAEDFull(last.credit||0)}. Paying this off saves interest and boosts liquidity.` });
+
+  // Expense volatility
+  const exps = data.map(d => d.expenses||0).filter(e => e > 0);
+  const avgExp = exps.reduce((a,b) => a+b, 0) / exps.length;
+  const maxExp = Math.max(...exps);
+  insights.push({ color: '#5ab4f0', head: `Average expenses: ${fmtAED(avgExp)}`, body: `Peak of ${fmtAEDFull(maxExp)} recorded. Volatile spending — aim to stay under AED 12K/month excluding rent.` });
+
+  // Investment performance
+  const invGrowth = ((last.invTotal - first.invTotal) / Math.abs(first.invTotal) * 100).toFixed(1);
+  insights.push({ color: '#40c8a8', head: `Investments ${invGrowth >= 0 ? '+' : ''}${invGrowth}%`, body: `From ${fmtAEDFull(first.invTotal)} to ${fmtAEDFull(last.invTotal)}. Consider rebalancing if allocation drifts from target.` });
+
+  container.innerHTML = insights.map(i =>
+    `<div class="insight" style="--insight-color:${i.color}"><div class="insight-head">${i.head}</div><div class="insight-body">${i.body}</div></div>`
+  ).join('');
+
+  // Allocation bars
+  const total = last.netTotal || 1;
+  const allocs = [
+    { label: 'eSaving', value: last.esaving||0, color: '#a08cf0' },
+    { label: 'Investments', value: last.invTotal||0, color: '#5ab4f0' },
+    { label: 'Rent reserve', value: last.rent||0, color: '#40c8a8' },
+    { label: 'ADIB', value: last.adib||0, color: '#c8f060' },
+    { label: 'Expenses', value: last.expenses||0, color: '#f0a830' },
+    { label: 'Credit (debt)', value: Math.abs(last.credit||0), color: '#e85a4f' },
+  ];
+  document.getElementById('alloc-bars').innerHTML = allocs.map(a => {
+    const p = Math.max(0, (a.value / Math.abs(total)) * 100).toFixed(1);
+    return `<div class="alloc-row">
+      <div class="alloc-label">${a.label}</div>
+      <div class="alloc-track"><div class="alloc-fill" style="width:${p}%;background:${a.color}"></div></div>
+      <div class="alloc-pct">${p}% · ${fmtAED(a.value)}</div>
+    </div>`;
+  }).join('');
+
+  const labels = data.map(d => d.date.slice(5));
+
+  // Savings chart
+  destroyChart('sav');
+  charts['sav'] = new Chart(document.getElementById('savingsChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'eSaving', data: data.map(d => d.esaving||0), borderColor: '#a08cf0', tension: 0.4, fill: false, pointRadius: 3 },
+        { label: 'Expenses', data: data.map(d => d.expenses||0), borderColor: '#e85a4f', tension: 0.4, fill: false, pointRadius: 3, borderDash: [4,3] }
+      ]
+    },
+    options: { ...baseOpts }
+  });
+
+  // CC chart
+  destroyChart('cc');
+  charts['cc'] = new Chart(document.getElementById('ccChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{ label: 'Credit card', data: data.map(d => d.credit||0), borderColor: '#e85a4f', backgroundColor: 'rgba(232,90,79,0.07)', tension: 0.4, fill: true, pointRadius: 4 }]
+    },
+    options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { ...baseOpts.scales.y.ticks, callback: v => fmtAED(v) } } } }
+  });
+}
+
+function renderSnapshots() {
+  const data = loadData().sort((a,b) => b.date.localeCompare(a.date));
+  const tbody = document.getElementById('snap-table-body');
+  if (data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text3)">No snapshots yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(s => `
+    <tr>
+      <td class="td-name">${s.date}<br><span style="font-size:11px;color:var(--text3)">${s.note||''}</span></td>
+      <td class="${s.netTotal >= 0 ? 'td-pos' : 'td-neg'}">${fmtAEDFull(s.netTotal)}</td>
+      <td>${fmtAEDFull(s.cashTotal)}</td>
+      <td>${fmtAEDFull(s.invTotal)}</td>
+      <td>${fmtAEDFull(s.esaving)}</td>
+      <td>${fmtAEDFull(s.expenses)}</td>
+      <td class="${(s.credit||0) < 0 ? 'td-neg' : 'td-pos'}">${fmtAEDFull(s.credit)}</td>
+      <td><button class="btn btn-danger" onclick="deleteSnapshot('${s.id}')">Delete</button></td>
+    </tr>
+  `).join('');
+}
+
+function deleteSnapshot(id) {
+  if (!confirm('Delete this snapshot?')) return;
+  const data = loadData().filter(s => String(s.id) !== String(id));
+  saveData(data);
+  renderSnapshots();
+  showToast('Snapshot deleted');
+}
+
+// ─── LIVE SUBTOTALS ───────────────────────────────────────
+function updateSubtotals() {
+  const fx = parseFloat(document.getElementById('f-fxrate').value) || 3.67;
+
+  const cashFields = ['f-expenses','f-saving','f-rent','f-esaving','f-adib','f-cash','f-credit'];
+  const cashTotal = cashFields.reduce((sum, id) => sum + (parseFloat(document.getElementById(id).value) || 0), 0);
+
+  const usdFields = ['f-sarwa-trade','f-sarwa-med','f-sarwa-invest','f-sarwa-high','f-binance'];
+  const convIds   = ['conv-sarwa-trade','conv-sarwa-med','conv-sarwa-invest','conv-sarwa-high','conv-binance'];
+  let invTotal = 0;
+
+  usdFields.forEach((id, i) => {
+    const usd = parseFloat(document.getElementById(id).value) || 0;
+    const aed = usd * fx;
+    invTotal += aed;
+    document.getElementById(convIds[i]).textContent = usd ? fmtAED(aed) : '—';
+  });
+
+  const dfm = parseFloat(document.getElementById('f-dfm').value) || 0;
+  invTotal += dfm;
+  document.getElementById('conv-dfm').textContent = dfm ? fmtAED(dfm) : '—';
+
+  const grand = cashTotal + invTotal;
+
+  document.getElementById('cash-subtotal').textContent = fmtAED(cashTotal);
+  document.getElementById('cash-total-cell').textContent = fmtAEDFull(cashTotal);
+  document.getElementById('inv-subtotal').textContent = fmtAED(invTotal);
+  document.getElementById('inv-total-cell').textContent = fmtAEDFull(invTotal);
+  document.getElementById('grand-total').textContent = fmtAEDFull(grand);
+}
+
+// ─── FORM ─────────────────────────────────────────────────
+function setTodayDate() {
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('f-date').value = today;
+}
+
+function clearForm() {
+  ['f-date','f-note','f-expenses','f-saving','f-rent','f-esaving','f-adib','f-cash','f-credit',
+   'f-sarwa-trade','f-sarwa-med','f-sarwa-invest','f-sarwa-high','f-binance','f-dfm'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el.id === 'f-fxrate') el.value = '3.67';
+    else if (el.type === 'date') setTodayDate();
+    else el.value = '';
+  });
+}
+
+function gv(id) { return parseFloat(document.getElementById(id).value) || 0; }
+function gs(id) { return document.getElementById(id).value.trim(); }
+
+function saveEntry() {
+  const date = gs('f-date');
+  if (!date) { showToast('Please enter a date', true); return; }
+
+  const fx = gv('f-fxrate') || 3.67;
+  const s = {
+    id: Date.now() + Math.random(),
+    date, note: gs('f-note'), fx,
+    expenses: gv('f-expenses'), saving: gv('f-saving'), rent: gv('f-rent'),
+    esaving: gv('f-esaving'), adib: gv('f-adib'), cash: gv('f-cash'), credit: gv('f-credit'),
+    sarwaTrade: gv('f-sarwa-trade'), sarwaMed: gv('f-sarwa-med'), sarwaInvest: gv('f-sarwa-invest'),
+    sarwaHigh: gv('f-sarwa-high'), binance: gv('f-binance'), dfm: gv('f-dfm')
+  };
+  s.cashTotal = calcCashTotal(s);
+  s.invTotal = calcInvTotal(s);
+  s.netTotal = s.cashTotal + s.invTotal;
+
+  const data = loadData();
+  data.push(s);
+  saveData(data);
+  showToast('Snapshot saved!');
+  clearForm();
+  navigate('dashboard');
+}
+
+// ─── IMPORT / EXPORT ──────────────────────────────────────
+function exportData() {
+  const data = loadData();
+  if (data.length === 0) { showToast('No data to export', true); return; }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'wealth-ledger-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  showToast('Exported!');
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try {
+      const parsed = JSON.parse(evt.target.result);
+      if (!Array.isArray(parsed)) throw new Error('Invalid format');
+      saveData(parsed);
+      showToast('Imported ' + parsed.length + ' snapshots!');
+      navigate('dashboard');
+    } catch { showToast('Import failed — invalid JSON', true); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ─── TOAST ────────────────────────────────────────────────
+function showToast(msg, isErr = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = isErr ? 'var(--red)' : 'var(--accent)';
+  t.style.color = isErr ? '#fff' : '#0e0f0d';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+seedData();
+renderDashboard();
+</script>
+</body>
+</html>
